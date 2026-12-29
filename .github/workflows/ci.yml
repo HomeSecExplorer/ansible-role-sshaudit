@@ -17,12 +17,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the codebase
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           path: 'homesecexplorer.sshaudit'
 
       - name: Set up Python 3
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.x'
 
@@ -41,24 +41,24 @@ jobs:
     name: Molecule
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         distro:
           - ubuntu2404
-          - ubuntu2204
+          - ubuntu2604
           - debian13
-          - debian12
-          - debian11
           - rockylinux9
+          - rockylinux10
           - amazonlinux2023
 
     steps:
       - name: Check out the codebase
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           path: 'homesecexplorer.sshaudit'
 
       - name: Set up Python 3
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.x'
 

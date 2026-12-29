@@ -3,11 +3,21 @@
   hosts: all
   # become: true
   tasks:
-    - name: Ensure SSH service is running
-      ansible.builtin.service:
-        name: 'sshd'
-        state: 'started'
-        enabled: true
+    - name: Verify SSH service is running
+      ansible.builtin.command: >
+        systemctl is-active
+        {{ 'sshd' if ansible_facts.os_family == 'RedHat' else 'ssh' }}
+      changed_when: false
+
+    - name: Verify SSH service is enabled
+      ansible.builtin.command: >
+        systemctl is-enabled
+        {{ 'sshd' if ansible_facts.os_family == 'RedHat' else 'ssh' }}
+      changed_when: false
+
+    - name: Verify SSH server configuration is valid
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
 
     - name: Get local SSH public keys
       ansible.builtin.command: awk '{print $2}' /etc/ssh/ssh_host_ed25519_key.pub /etc/ssh/ssh_host_rsa_key.pub
@@ -42,4 +52,28 @@
       register: moduli_check
       changed_when: false
       failed_when: moduli_check.stdout != ""
-      when: inventory_hostname != "debian13"
+      when: inventory_hostname not in ['debian13', 'rockylinux10', 'ubuntu2604']
+
+    - name: Verify the new OpenSSH profiles
+      when: inventory_hostname in ['rockylinux10', 'ubuntu2604']
+      block:
+        - name: Read effective SSH server configuration
+          ansible.builtin.command: /usr/sbin/sshd -T
+          register: server_config
+          changed_when: false
+
+        - name: Read effective SSH client configuration
+          ansible.builtin.command: /usr/bin/ssh -G localhost
+          register: client_config
+          changed_when: false
+
+        - name: Verify effective key exchange, RSA size and server compression
+          vars:
+            expected_kex: 'kexalgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com'
+          ansible.builtin.assert:
+            that:
+              - expected_kex in server_config.stdout_lines
+              - expected_kex in client_config.stdout_lines
+              - "'requiredrsasize 3072' in server_config.stdout_lines"
+              - "'requiredrsasize 3072' in client_config.stdout_lines"
+              - inventory_hostname != 'ubuntu2604' or 'compression no' in server_config.stdout_lines

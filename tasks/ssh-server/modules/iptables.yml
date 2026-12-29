@@ -9,6 +9,7 @@
     - ansible_os_family | lower == 'debian'
     - ansible_virtualization_type != 'docker'
     - "'netfilter-persistent' not in ansible_facts.packages"
+    - os_identifier not in ['debian-13', 'ubuntu-26.04']
 
 - name: Implement connection rate throttling - iptables
   notify: save iptables
@@ -17,27 +18,34 @@
     - ansible_os_family | lower == 'debian'
     - ansible_virtualization_type != 'docker'
     - "'netfilter-persistent' in ansible_facts.packages"
+    - os_identifier in ['debian-13', 'ubuntu-26.04']
   block:
-    - name: Check if rule exist
+    - name: Check if iptables rule exists
       ansible.builtin.command: >
-        {{ 'ip6tables' if __hsesa_conn_rtr.type == 'ipv6' else 'iptables' }} -C  INPUT {{ __hsesa_conn_rtr.rule }}
+        {{ 'ip6tables' if __hsesa_conn_rtr.type == 'ipv6' else 'iptables' }}
+        -C INPUT {{ __hsesa_conn_rtr.rule }}
+      environment:
+        LC_ALL: C
       loop: '{{ __hsesa_connection_rate_throttle_rules }}'
       loop_control:
         label: '{{ __hsesa_conn_rtr.type }} {{ __hsesa_conn_rtr.rule }}'
         loop_var: "__hsesa_conn_rtr"
-        index_var: "__hsesa_rule_idx"
       register: __hsesa_iptables_rule_exist
       changed_when: false
-      failed_when: false
-    - name: Implement connection rate throttling - DEB
+      check_mode: false
+      failed_when: >-
+        __hsesa_iptables_rule_exist.rc != 0 and
+        not (
+          __hsesa_iptables_rule_exist.rc == 1 and
+          'Bad rule' in __hsesa_iptables_rule_exist.stderr
+        )
+    - name: Add missing iptables rules
       ansible.builtin.command: >
-        {{ 'ip6tables' if __hsesa_conn_rtr.type == 'ipv6' else 'iptables' }} -I INPUT {{ __hsesa_conn_rtr.rule }}
+        {{ 'ip6tables' if __hsesa_conn_rtr.type == 'ipv6' else 'iptables' }}
+        -I INPUT {{ __hsesa_conn_rtr.rule }}
       loop: '{{ __hsesa_connection_rate_throttle_rules }}'
       loop_control:
         label: '{{ __hsesa_conn_rtr.type }} {{ __hsesa_conn_rtr.rule }}'
         loop_var: "__hsesa_conn_rtr"
         index_var: "__hsesa_rule_idx"
-      when: >
-        __hsesa_iptables_rule_exist.results[__hsesa_rule_idx].rc != 0
-        and
-        "'Bad rule' in __hsesa_iptables_rule_exist.results[__hsesa_rule_idx].stderr"
+      when: __hsesa_iptables_rule_exist.results[__hsesa_rule_idx].rc == 1

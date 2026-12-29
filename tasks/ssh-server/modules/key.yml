@@ -3,14 +3,14 @@
 - name: Generate ED25519 and RSA keys
   notify: restart sshd
   block:
-    - name: Find unsecure SSH host keys
+    - name: Find unwanted SSH host keys
       ansible.builtin.find:
         paths: '/etc/ssh'
-        patterns: 'ssh_host_*'
+        patterns: '^ssh_host_.*_key([.]pub)?$'
         use_regex: true
         excludes:
-          - '^ssh_host_ed25519.*'
-          - '^ssh_host_rsa.*'
+          - '^ssh_host_ed25519_key([.]pub)?$'
+          - '^ssh_host_rsa_key([.]pub)?$'
         file_type: file
       register: __hsesa_ssh_host_key_files
     - name: Remove unwanted SSH host keys
@@ -68,7 +68,7 @@
       loop_control:
         loop_var: "__hsesa_host_key_conf"
       when:
-        - os_identifier != 'ubuntu-24.04'
+        - os_identifier not in ['ubuntu-24.04', 'ubuntu-26.04', 'rocky-10']
 
 - name: Check if system has autogeneration of SSH host keys
   ansible.builtin.stat:

@@ -5,12 +5,13 @@
     state: 'directory'
     owner: 'root'
     group: 'root'
-    mode: '0644'
+    mode: '0755'
 
 - name: Harden SSH client
   ansible.builtin.template:
     src: "{{ os_identifier }}/client/ssh-audit_hardening.conf"
-    dest: '/etc/ssh/ssh_config.d/ssh-audit_hardening.conf'
+    dest: "/etc/ssh/ssh_config.d/{{ '00-ssh-audit.conf' if os_identifier in ['rocky-10', 'ubuntu-26.04'] else 'ssh-audit_hardening.conf' }}"
+    validate: "{{ '/usr/bin/ssh -G -F %s localhost' if os_identifier in ['rocky-10', 'ubuntu-26.04'] else omit }}"
     mode: '0644'
     owner: 'root'
     group: 'root'

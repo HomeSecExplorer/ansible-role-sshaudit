@@ -11,8 +11,14 @@
 - name: save iptables
   ansible.builtin.command: 'service netfilter-persistent save'
 
-- name: restart sshd
+- name: Validate SSH server configuration
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+  listen: restart sshd
+
+- name: Restart SSH server
   ansible.builtin.service:
-    name: "{{ 'sshd' if ansible_os_family | lower == 'redhat' else 'ssh' }}"
+    name: "{{ 'sshd' if ansible_facts.os_family | lower == 'redhat' else 'ssh' }}"
     state: 'restarted'
     enabled: true
+  listen: restart sshd

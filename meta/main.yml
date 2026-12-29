@@ -13,12 +13,10 @@ galaxy_info:
     - name: Debian
       versions:
         - trixie
-        - bookworm
-        - bullseye
     - name: Ubuntu
       versions:
+        - resolute
         - noble
-        - jammy
     - name: Rocky
       versions:
         - all

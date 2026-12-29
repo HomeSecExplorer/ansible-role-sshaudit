@@ -9,11 +9,10 @@
   ansible.builtin.assert:
     that:
       - os_identifier in [
-          "debian-11",
-          "debian-12",
           "debian-13",
-          "ubuntu-22.04",
           "ubuntu-24.04",
+          "ubuntu-26.04",
+          "rocky-10",
           "rocky-9",
           "amazon-2023"
         ]
@@ -35,7 +34,7 @@
   vars:
     params:
       files:
-        - "{{ ansible_os_family | lower }}.yml"
+        - "{{ ansible_facts.os_family | lower }}.yml"
       paths:
         - '../vars'
   tags:
@@ -103,6 +102,16 @@
     - client
     - harden
 
+- name: Apply SSH changes before the post-hardening audit
+  ansible.builtin.meta: flush_handlers
+  when:
+    - hsesa_ssh_server_hardening | bool
+    - hsesa_ssh_audit_test | bool
+    - "'ssh-audit' in ansible_facts.packages"
+  tags:
+    - server
+    - harden
+
 - name: Perform ssh-audit after hardening
   ansible.builtin.command: ssh-audit localhost
   changed_when: false
@@ -137,6 +146,7 @@
     - server
     - harden
 
+# Legacy note
 - name: Harden SSH client Debian 11
   ansible.builtin.debug:
     msg: >
@@ -146,29 +156,6 @@
     - os_identifier == 'debian-11'
   tags:
     - client
-    - harden
-
-- name: Connection rate throttling not applied - DEB
-  ansible.builtin.debug:
-    msg: >
-      netfilter-persistent is not available on this system.
-      Please apply connection rate throttling manually.
-  when:
-    - hsesa_connection_rate_throttle | bool
-    - ansible_os_family | lower == 'debian'
-    - ansible_virtualization_type != 'docker'
-    - "'netfilter-persistent' not in ansible_facts.packages"
-    - os_identifier != 'debian-13'
-
-- name: Note OpenSSH Bug
-  ansible.builtin.debug:
-    msg: >
-      Note: Because of a bug in OpenSSH, 2048-bit DH moduli will still be used in some limited circumstances.
-      Only a maximum score of 95% is possible.
-      https://bugzilla.mindrot.org/show_bug.cgi?id=2793
-  when: ansible_facts.distribution | lower == 'ubuntu'
-  tags:
-    - server
     - harden
 
 - name: Further hardening

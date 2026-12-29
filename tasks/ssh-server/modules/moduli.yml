@@ -13,9 +13,18 @@
     - name: Filter strong moduli lines
       ansible.builtin.set_fact:
         dh_strong_moduli_lines: >-
-          {{ dh_moduli_lines | selectattr('split', 'defined') | select(
-            'match', '^\d+\s+\d+\s+\d+\s+\d+\s+([3-9]\d{3,}|[4-9]\d{3,})'
+          {{ dh_moduli_lines | select(
+            'match',
+            '^\d+\s+\d+\s+\d+\s+\d+\s+(307[1-9]|30[89]\d|3[1-9]\d{2}|[4-9]\d{3}|\d{5,})\s+'
           ) | list }}
+    - name: Ensure strong Diffie-Hellman moduli are available
+      ansible.builtin.assert:
+        that:
+          - dh_strong_moduli_lines | length > 0
+        fail_msg: >-
+          No suitable Diffie-Hellman moduli were found.
+          Aborting to prevent writing an empty moduli file.
+
     - name: Write filtered moduli to file
       ansible.builtin.copy:
         dest: '/etc/ssh/moduli'

@@ -3,7 +3,7 @@
   ansible.builtin.package:
     name: 'ssh-audit'
     state: '{{ hsesa_ssh_audit_package_state }}'
-  when: ansible_os_family | lower == 'debian'
+  when: ansible_facts.os_family | lower == 'debian'
 
 - name: Installing/Removing ssh-audit - Rocky
   ansible.builtin.package:
